@@ -132,9 +132,10 @@ defmodule ErrorTracker do
 
   @spec report(exception(), Exception.stacktrace(), context()) :: Occurrence.t() | :noop
   def report(exception, stacktrace, given_context \\ %{}) do
-    {kind, reason} = normalize_exception(exception, stacktrace)
+    {kind, reason, normalized} = normalize_exception(exception, stacktrace)
     {:ok, stacktrace} = ErrorTracker.Stacktrace.new(stacktrace)
     {:ok, error} = Error.new(kind, reason, stacktrace)
+    error = %{error | exception: normalized}
     context = Map.merge(get_context(), given_context)
     breadcrumbs = get_breadcrumbs() ++ exception_breadcrumbs(exception)
 
@@ -301,13 +302,13 @@ defmodule ErrorTracker do
   end
 
   defp normalize_exception(%struct{} = ex, _stacktrace) when is_exception(ex) do
-    {to_string(struct), Exception.message(ex)}
+    {to_string(struct), Exception.message(ex), ex}
   end
 
   defp normalize_exception({kind, ex}, stacktrace) do
     case Exception.normalize(kind, ex, stacktrace) do
-      %struct{} = ex -> {to_string(struct), Exception.message(ex)}
-      payload -> {to_string(kind), safe_to_string(payload)}
+      %struct{} = ex -> {to_string(struct), Exception.message(ex), ex}
+      payload -> {to_string(kind), safe_to_string(payload), nil}
     end
   end
 

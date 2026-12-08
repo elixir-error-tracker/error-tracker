@@ -27,6 +27,24 @@ defmodule ErrorTracker.Ignorer do
   With this configuration in place, the ErrorTracker will call `MyApp.ErrorIgnorer.ignore?/2` before
   tracking errors. If the function returns `true` the error will be ignored and won't be tracked.
 
+  ## Ignoring by exception
+
+  Besides its `kind` and `reason`, the error carries the reported exception in its virtual
+  `exception` field (`nil` for throws and exits). This lets you decide based on the exception
+  itself rather than on its message. For example, to ignore exceptions that `Plug` renders as a
+  4xx response, such as a record that no longer exists:
+
+      defmodule MyApp.ErrorIgnorer do
+        @behaviour ErrorTracker.Ignorer
+
+        @impl true
+        def ignore?(%ErrorTracker.Error{exception: exception}, _context) when is_exception(exception) do
+          Plug.Exception.status(exception) < 500
+        end
+
+        def ignore?(_error, _context), do: false
+      end
+
   > #### A note on performance {: .warning}
   >
   > Keep in mind that the `ignore?/2` will be called in the context of the ErrorTracker itself.
@@ -38,7 +56,8 @@ defmodule ErrorTracker.Ignorer do
   Decide wether the given error should be ignored or not.
 
   This function receives both the current Error and context and should return a boolean indicating
-  if it should be ignored or not. If the function returns true the error will be ignored, otherwise
+  if it should be ignored or not. The Error's virtual `exception` field holds the reported
+  exception, or `nil` if what was reported isn't one. If the function returns true the error will be ignored, otherwise
   it will be tracked.
   """
   @callback ignore?(error :: ErrorTracker.Error.t(), context :: map()) :: boolean

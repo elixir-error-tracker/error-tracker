@@ -8,6 +8,11 @@ defmodule ErrorTracker.Error do
   The fingerprint currently does not include the reason itself because it can
   contain specific details that can change on the same error depending on
   runtime conditions.
+
+  The `exception` field is virtual: it holds the reported exception while the
+  error is being tracked, so an `ErrorTracker.Ignorer` can inspect it, and it
+  is never stored. It is `nil` when the reported value isn't an exception,
+  such as a throw or an exit.
   """
 
   use Ecto.Schema
@@ -20,7 +25,8 @@ defmodule ErrorTracker.Error do
           status: :resolved | :unresolved,
           fingerprint: String.t(),
           last_occurrence_at: DateTime.t(),
-          muted: boolean()
+          muted: boolean(),
+          exception: Exception.t() | nil
         }
 
   schema "error_tracker_errors" do
@@ -32,6 +38,7 @@ defmodule ErrorTracker.Error do
     field :fingerprint, :binary
     field :last_occurrence_at, :utc_datetime_usec
     field :muted, :boolean
+    field :exception, :any, virtual: true
 
     has_many :occurrences, ErrorTracker.Occurrence
 
